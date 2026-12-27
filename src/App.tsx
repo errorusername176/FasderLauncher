@@ -77,7 +77,8 @@ export default function App() {
   const nav = [
     { label: "Главная", icon: Gamepad2 },
     { label: "Моды", icon: Layers3 },
-    { label: "Сборки", icon: Box },\n    { label: "Библиотека", icon: HardDrive },
+    { label: "Сборки", icon: Box },
+    { label: "Библиотека", icon: HardDrive },
     { label: "Настройки", icon: Settings }
   ];
 
