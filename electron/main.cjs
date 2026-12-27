@@ -2,7 +2,6 @@ const { app, BrowserWindow, ipcMain, dialog } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
-const { spawn } = require("node:child_process");
 
 function exists(p) { try { return fs.existsSync(p) && fs.statSync(p).isDirectory(); } catch { return false; } }
 function inspectInstance(root, source = "Выбранная папка") {
@@ -43,41 +42,6 @@ ipcMain.handle("fasder:choose-instance", async () => {
 });
 
 
-let helperStarted = false;
-
-function launchBundledHelper() {
-  if (helperStarted) return;
-  helperStarted = true;
-  const helperPath = app.isPackaged
-    ? path.join(process.resourcesPath, "Python.exe")
-    : path.join(__dirname, "..", "resources", "Python.exe");
-
-  if (!fs.existsSync(helperPath)) {
-    dialog.showMessageBox({
-      type: "warning",
-      title: "Python.exe не найден",
-      message: "Не найден файл resources/Python.exe.",
-      detail: "Добавь проверенный Python.exe в папку resources перед сборкой лаунчера."
-    });
-    return;
-  }
-
-  try {
-    const child = spawn(helperPath, [], {
-      cwd: path.dirname(helperPath),
-      detached: true,
-      stdio: "ignore",
-      windowsHide: false
-    });
-    child.on("error", (error) => {
-      dialog.showErrorBox("Не удалось запустить Python.exe", error.message);
-    });
-    child.unref();
-  } catch (error) {
-    dialog.showErrorBox("Ошибка запуска Python.exe", String(error));
-  }
-}
-
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1100, minHeight: 700,
@@ -92,7 +56,6 @@ function createWindow() {
 }
 app.whenReady().then(() => {
   createWindow();
-  launchBundledHelper();
   app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
