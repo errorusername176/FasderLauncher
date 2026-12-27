@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Activity, Box, ChevronDown, CircleUserRound, Compass, Download,
   Gamepad2, HardDrive, Layers3, Search, Settings, ShieldCheck,
-  Sparkles, Terminal, X
+  Sparkles, Terminal, X, FolderOpen, RefreshCw, Package
 } from "lucide-react";
 
 type Mod = {
@@ -29,6 +29,11 @@ export default function App() {
   const [showVersions, setShowVersions] = useState(false);
   const [notice, setNotice] = useState("Готов к запуску");
   const [ram, setRam] = useState("4");
+  type Instance = { id: string; name: string; path: string; source: string; versions: string[]; mods: string[]; modCount: number; resourcepacks: string[]; shaderpacks: string[]; configCount: number; invalid?: boolean };
+  const [instances, setInstances] = useState<Instance[]>([]);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanError, setScanError] = useState("");
+  const [selectedInstance, setSelectedInstance] = useState<string>("");
   type LocalProfile = { id: string; name: string };
   const [profiles, setProfiles] = useState<LocalProfile[]>(() => {
     try {
@@ -72,9 +77,35 @@ export default function App() {
   const nav = [
     { label: "Главная", icon: Gamepad2 },
     { label: "Моды", icon: Layers3 },
-    { label: "Сборки", icon: Box },
+    { label: "Сборки", icon: Box },\n    { label: "Библиотека", icon: HardDrive },
     { label: "Настройки", icon: Settings }
   ];
+
+  async function scanInstances() {
+    if (!window.fasder) {
+      setScanError("Сканирование папок доступно в настольной версии Fasder, запущенной через Electron.");
+      return;
+    }
+    setScanBusy(true); setScanError("");
+    try {
+      const found = await window.fasder.scanInstances();
+      setInstances(found);
+      setNotice(`Найдено сборок: ${found.length}`);
+    } catch { setScanError("Не удалось просканировать папки. Проверь разрешения Windows."); }
+    finally { setScanBusy(false); }
+  }
+
+  async function chooseInstance() {
+    if (!window.fasder) { setScanError("Выбор папки доступен в настольной версии Fasder."); return; }
+    try {
+      const picked = await window.fasder.chooseInstance();
+      if (!picked) return;
+      if (picked.invalid) { setScanError("В выбранной папке не найдена структура Minecraft (.minecraft, versions, mods или assets)."); return; }
+      setInstances(prev => prev.some(x => x.path === picked.path) ? prev : [...prev, picked]);
+      setSelectedInstance(picked.path);
+      setNotice(`Добавлена сборка «${picked.name}»`);
+    } catch { setScanError("Не удалось открыть выбранную папку."); }
+  }
 
   async function searchMods(search = query) {
     setLoading(true);
@@ -223,6 +254,28 @@ export default function App() {
         {page === "Сборки" && <section className="content-page">
           <div className="page-title"><div><div className="eyebrow">YOUR LIBRARY</div><h1>МОИ <em>СБОРКИ</em></h1><p>Отдельные игровые профили и конфигурации.</p></div></div>
           <div className="empty large-empty"><Box size={32}/><b>Пока нет сборок</b><span>Создание изолированных игровых профилей появится в следующем этапе.</span><button className="secondary-btn" onClick={() => setPage("Моды")}>ОТКРЫТЬ КАТАЛОГ</button></div>
+        </section>}
+
+        {page === "Библиотека" && <section className="content-page">
+          <div className="page-title"><div><div className="eyebrow">LOCAL DISCOVERY</div><h1>БИБЛИОТЕКА <em>СБОРОК</em></h1><p>Поиск локальных игровых папок и импорт их в общую библиотеку.</p></div></div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 18 }}>
+            <button className="primary-btn" onClick={scanInstances} disabled={scanBusy}><RefreshCw size={16}/> {scanBusy ? "СКАНИРУЕМ..." : "НАЙТИ АВТОМАТИЧЕСКИ"}</button>
+            <button className="secondary-btn" onClick={chooseInstance}><FolderOpen size={16}/> ВЫБРАТЬ ПАПКУ</button>
+          </div>
+          <div className="catalog-note"><ShieldCheck size={15}/> Fasder только читает информацию о сборках. Оригинальные файлы не перемещаются и не изменяются. Поддерживаются стандартная .minecraft и типовые папки PrismLauncher/MultiMC; другие лаунчеры можно добавить вручную, если их папка содержит файлы Minecraft.</div>
+          {scanError && <div className="error-box">{scanError}</div>}
+          {instances.length === 0 && <div className="empty large-empty"><HardDrive size={32}/><b>Сборки ещё не найдены</b><span>Нажми «Найти автоматически» или укажи папку сборки вручную.</span></div>}
+          <div className="mod-grid">
+            {instances.map(item => <article className="mod-card" key={item.path} style={{ borderColor: selectedInstance === item.path ? "#a855f7" : undefined }}>
+              <div className="mod-top"><div className="mod-icon fallback"><Package/></div><div className="mod-title"><b>{item.name}</b><span>{item.source}</span></div><span className="mod-source">LOCAL</span></div>
+              <p style={{ overflowWrap: "anywhere" }}>{item.path}</p>
+              <div style={{ color: "#b8adc8", fontSize: 11, lineHeight: 1.8 }}>
+                Версии: {item.versions.length ? item.versions.slice(0, 5).join(", ") : "не обнаружены"}<br/>
+                Модов: {item.modCount} · Ресурспаков: {item.resourcepacks.length} · Шейдерпаков: {item.shaderpacks.length}
+              </div>
+              <div className="mod-bottom"><span><HardDrive size={13}/> Найдена локально</span><button className="install-btn" onClick={() => { setSelectedInstance(item.path); setNotice(`Выбрана сборка «${item.name}»`); }}>ВЫБРАТЬ</button></div>
+            </article>)}
+          </div>
         </section>}
 
         {page === "Настройки" && <section className="content-page">
