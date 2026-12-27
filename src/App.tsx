@@ -29,6 +29,45 @@ export default function App() {
   const [showVersions, setShowVersions] = useState(false);
   const [notice, setNotice] = useState("Готов к запуску");
   const [ram, setRam] = useState("4");
+  type LocalProfile = { id: string; name: string };
+  const [profiles, setProfiles] = useState<LocalProfile[]>(() => {
+    try {
+      const saved = localStorage.getItem("fasder-profiles-v1");
+      return saved ? JSON.parse(saved) as LocalProfile[] : [{ id: "default", name: "Игрок" }];
+    } catch { return [{ id: "default", name: "Игрок" }]; }
+  });
+  const [activeProfileId, setActiveProfileId] = useState(() => localStorage.getItem("fasder-active-profile-v1") || "default");
+  const [profileDialog, setProfileDialog] = useState(false);
+  const [newProfileName, setNewProfileName] = useState("");
+  const activeProfile = profiles.find(profile => profile.id === activeProfileId) ?? profiles[0];
+
+  useEffect(() => {
+    localStorage.setItem("fasder-profiles-v1", JSON.stringify(profiles));
+    if (profiles.length && !profiles.some(profile => profile.id === activeProfileId)) {
+      setActiveProfileId(profiles[0].id);
+    }
+  }, [profiles, activeProfileId]);
+
+  useEffect(() => {
+    localStorage.setItem("fasder-active-profile-v1", activeProfileId);
+  }, [activeProfileId]);
+
+  function addProfile() {
+    const name = newProfileName.trim().slice(0, 24);
+    if (!name || profiles.length >= 8) return;
+    const profile = { id: crypto.randomUUID(), name };
+    setProfiles(prev => [...prev, profile]);
+    setActiveProfileId(profile.id);
+    setNewProfileName("");
+    setNotice(`Профиль «${name}» создан`);
+  }
+
+  function removeProfile(id: string) {
+    if (profiles.length <= 1) return;
+    const next = profiles.filter(profile => profile.id !== id);
+    setProfiles(next);
+    if (activeProfileId === id) setActiveProfileId(next[0].id);
+  }
 
   const nav = [
     { label: "Главная", icon: Gamepad2 },
@@ -87,11 +126,11 @@ export default function App() {
           <div className="brand-mark"><Sparkles size={21}/></div>
           <div><b>FASDER</b><span>LAUNCHER</span></div>
         </div>
-        <div className="profile">
+        <button className="profile" onClick={() => setProfileDialog(true)} style={{ width: "100%", color: "inherit", textAlign: "left", cursor: "pointer" }}>
           <div className="avatar"><CircleUserRound size={25}/></div>
-          <div className="profile-copy"><b>Игрок</b><span>Локальный профиль</span></div>
-          <span className="online-dot"/>
-        </div>
+          <div className="profile-copy"><b>{activeProfile?.name ?? "Игрок"}</b><span>Локальный профиль</span></div>
+          <ChevronDown size={15}/>
+        </button>
         <div className="nav-caption">МЕНЮ</div>
         <nav>
           {nav.map(item => {
@@ -115,7 +154,7 @@ export default function App() {
           <div className="crumb"><span>FASDER</span><b>/</b>{page}</div>
           <div className="top-actions">
             <span className="build-tag"><span/> JAVA EDITION</span>
-            <button className="icon-btn" title="Профиль"><CircleUserRound size={19}/></button>
+            <button className="icon-btn" title="Управление профилями" onClick={() => setProfileDialog(true)}><CircleUserRound size={19}/></button>
           </div>
         </header>
 
@@ -199,6 +238,29 @@ export default function App() {
             <div className="setting-row"><div><b>Путь к игре</b><span>Папка .minecraft будет настраиваться отдельно.</span></div><span className="pending-pill">НЕ ЗАДАН</span></div>
           </div>
         </section>}
+
+        {profileDialog && <div role="dialog" aria-modal="true" aria-label="Профили пользователей" onMouseDown={e => { if (e.target === e.currentTarget) setProfileDialog(false); }} style={{ position: "fixed", inset: 0, zIndex: 20, background: "#05030acc", display: "grid", placeItems: "center", padding: 20 }}>
+          <div style={{ width: "min(440px, 100%)", background: "#151020", border: "1px solid #a855f755", borderRadius: 16, padding: 24, boxShadow: "0 20px 80px #000b" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+              <div><div className="eyebrow">ACCOUNT / LOCAL</div><h2 style={{ margin: "8px 0", fontSize: 22 }}>ПРОФИЛИ</h2></div>
+              <button className="icon-btn" onClick={() => setProfileDialog(false)} aria-label="Закрыть"><X size={18}/></button>
+            </div>
+            <p style={{ color: "#948ba0", fontSize: 11, marginBottom: 18 }}>Создавай отдельные локальные профили лаунчера и переключайся между ними.</p>
+            <div style={{ display: "grid", gap: 8, maxHeight: 260, overflowY: "auto" }}>
+              {profiles.map(profile => <div key={profile.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: 11, borderRadius: 9, border: profile.id === activeProfileId ? "1px solid #a855f788" : "1px solid #ffffff15", background: profile.id === activeProfileId ? "#9333ea20" : "#ffffff05" }}>
+                <div className="avatar"><CircleUserRound size={20}/></div>
+                <div style={{ flex: 1, fontSize: 12, fontWeight: 700 }}>{profile.name}<div style={{ color: "#8f879b", fontSize: 9, fontWeight: 400, marginTop: 4 }}>{profile.id === activeProfileId ? "Активный профиль" : "Локальный профиль"}</div></div>
+                {profile.id !== activeProfileId && <button className="secondary-btn" style={{ height: 32, padding: "0 10px", fontSize: 8 }} onClick={() => { setActiveProfileId(profile.id); setNotice(`Выбран профиль «${profile.name}»`); }}>ВЫБРАТЬ</button>}
+                {profiles.length > 1 && <button className="icon-btn" style={{ width: 30, height: 30 }} title="Удалить профиль" onClick={() => removeProfile(profile.id)}><X size={14}/></button>}
+              </div>)}
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
+              <input value={newProfileName} onChange={e => setNewProfileName(e.target.value)} onKeyDown={e => e.key === "Enter" && addProfile()} maxLength={24} placeholder="Название нового профиля" style={{ flex: 1, minWidth: 0, background: "#0d0a15", border: "1px solid #ffffff20", color: "white", borderRadius: 8, padding: "0 12px", fontSize: 11, outline: "none" }}/>
+              <button className="primary-btn" style={{ height: 40, padding: "0 13px" }} disabled={!newProfileName.trim() || profiles.length >= 8} onClick={addProfile}>СОЗДАТЬ</button>
+            </div>
+            <div style={{ color: "#756b81", fontSize: 9, marginTop: 12 }}>До 8 профилей. Данные хранятся локально в этом приложении; Microsoft-аккаунт пока не подключён.</div>
+          </div>
+        </div>}
 
         <footer className="footer"><span>© 2025 FASDER LAUNCHER</span><span><i/> {notice}</span><span>MADE FOR JAVA EDITION</span></footer>
       </main>
