@@ -41,12 +41,6 @@
       "electron/**/*",
       "package.json"
     ],
-    "extraResources": [
-      {
-        "from": "resources/Python.exe",
-        "to": "Python.exe"
-      }
-    ],
     "win": {
       "target": [
         "nsis"
